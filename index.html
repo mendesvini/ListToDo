@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Planner Mensal - Lista de Tarefas</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif; }
+  body { margin: 0; background: #fde7e3; color: #333; display: flex; justify-content: center; padding: 20px; }
+  .app { width: min(1100px, 96vw); }
+  header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: .03em; }
+  .month-wrap { display: flex; align-items: center; gap: 8px; }
+  .month-wrap input { padding: 8px 10px; border-radius: 10px; border: 1px solid #eee; background: #fff; }
+
+  .grid { background: #fff5f3; border-radius: 20px; padding: 16px; box-shadow: 0 10px 25px rgba(0,0,0,.05); }
+  .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-bottom: 8px; }
+  .weekday { text-align: center; font-size: 12px; color: #777; padding: 6px 0; }
+
+  .cells { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+  .cell { background: #fff; border-radius: 12px; padding: 10px; min-height: 92px; display: flex; flex-direction: column; border: 1px solid #f0e3e0; }
+  .cell header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .day { font-weight: 600; }
+  .add { background: #ffe2db; border: 0; border-radius: 8px; padding: 4px 8px; cursor: pointer; }
+  .add:hover { background: #ffd2c7; }
+
+  .tasks { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+  .task { display: flex; align-items: center; justify-content: space-between; background: #fafafa; border: 1px dashed #eee; border-radius: 8px; padding: 6px 8px; font-size: 13px; }
+  .task small { color: #999; }
+  .delete { background: transparent; border: 0; cursor: pointer; color: #b00; font-size: 14px; }
+
+  .empty { color: #aaa; font-style: italic; text-align: center; margin-top: 16px; }
+
+  @media (max-width: 720px) {
+    .cells { grid-template-columns: repeat(2, 1fr); }
+    .weekdays { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Planner Mensal</h1>
+    <div class="month-wrap">
+      <label for="monthInput">Mês:</label>
+      <input type="month" id="monthInput" />
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="weekdays">
+      <div class="weekday">Domingo</div>
+      <div class="weekday">Segunda</div>
+      <div class="weekday">Terça</div>
+      <div class="weekday">Quarta</div>
+      <div class="weekday">Quinta</div>
+      <div class="weekday">Sexta</div>
+      <div class="weekday">Sábado</div>
+    </div>
+
+    <div class="cells" id="cells"></div>
+  </div>
+</div>
+
+<script>
+const cellsEl = document.getElementById('cells');
+const monthInput = document.getElementById('monthInput');
+
+// Helper
+function formatDate(year, month, day) {
+  return `${year}-${String(month + 1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+}
+
+function getTasksKey(dateStr) {
+  return `tasks-${dateStr}`;
+}
+
+function loadTasks(dateStr) {
+  try { return JSON.parse(localStorage.getItem(getTasksKey(dateStr)) || '[]'); }
+  catch { return []; }
+}
+
+function saveTasks(dateStr, tasks) {
+  localStorage.setItem(getTasksKey(dateStr), JSON.stringify(tasks));
+}
+
+function createCell(year, month, day) {
+  const dateStr = formatDate(year, month, day);
+  const tasks = loadTasks(dateStr);
+
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+
+  const header = document.createElement('header');
+  const daySpan = document.createElement('span');
+  daySpan.className = 'day';
+  daySpan.textContent = day;
+  const addBtn = document.createElement('button');
+  addBtn.className = 'add';
+  addBtn.textContent = '+';
+  header.appendChild(daySpan);
+  header.appendChild(addBtn);
+
+  const ul = document.createElement('ul');
+  ul.className = 'tasks';
+
+  function renderTasks() {
+    ul.innerHTML = '';
+    const current = loadTasks(dateStr);
+    if (!current.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = 'Sem tarefas';
+      ul.appendChild(empty);
+      return;
+    }
+
+    current.forEach((t, index) => {
+      const li = document.createElement('li');
+      li.className = 'task';
+
+      const info = document.createElement('div');
+      const text = document.createElement('span');
+      text.textContent = t.text;
+      const meta = document.createElement('small');
+      meta.textContent = new Date(t.createdAt).toLocaleTimeString();
+      info.appendChild(text);
+      info.appendChild(document.createElement('br'));
+      info.appendChild(meta);
+
+      const del = document.createElement('button');
+      del.className = 'delete';
+      del.textContent = 'Excluir';
+      del.addEventListener('click', () => {
+        const arr = loadTasks(dateStr);
+        arr.splice(index, 1);
+        saveTasks(dateStr, arr);
+        renderTasks();
+      });
+
+      li.appendChild(info);
+      li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+
+  addBtn.addEventListener('click', () => {
+    const text = prompt(`Nova tarefa para ${dateStr}`);
+    if (!text) return;
+
+    const arr = loadTasks(dateStr);
+    arr.push({ text, createdAt: Date.now() });
+    saveTasks(dateStr, arr);
+    renderTasks();
+  });
+
+  cell.appendChild(header);
+  cell.appendChild(ul);
+
+  renderTasks();
+  return cell;
+}
+
+function renderMonth(year, month) {
+  cellsEl.innerHTML = '';
+  const lastDay = new Date(year, month + 1, 0).getDate();
+
+  for (let day = 1; day <= lastDay; day++) {
+    cellsEl.appendChild(createCell(year, month, day));
+  }
+}
+
+// Initialize with current month
+(function init() {
+  const now = new Date();
+  monthInput.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2,'0')}`;
+  renderMonth(now.getFullYear(), now.getMonth());
+})();
+
+monthInput.addEventListener('change', () => {
+  if (!monthInput.value) return;
+  const [year, month] = monthInput.value.split('-').map(Number);
+  renderMonth(year, month - 1);
+});
+</script>
+</body>
+</html>
